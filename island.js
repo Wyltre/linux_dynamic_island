@@ -111,6 +111,7 @@ class Island extends St.BoxLayout {
         });
         this._settings = settings;
         this._player = null;
+        this._playing = false;
         this._hasMusic = false;
         this._expanded = false;
         this._shown = false;
@@ -140,7 +141,9 @@ class Island extends St.BoxLayout {
         this._notch = new St.Widget({visible: false, x_expand: true});
         this._notch.connect('notify::x', () => this._reposition());
 
-        this._text = new St.BoxLayout({style_class: 'di-text', vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        this._text = new St.BoxLayout({style_class: 'di-text', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        // Through the layout manager: St.BoxLayout has `vertical` up to GNOME 47 and `orientation` from 48
+        this._text.layout_manager.orientation = Clutter.Orientation.VERTICAL;
         this._source = new St.BoxLayout({style_class: 'di-source', visible: false});
         this._sourceIcon = new St.Icon({style_class: 'di-source-icon'});
         this._sourceLabel = new St.Label({style_class: 'di-source-label', y_align: Clutter.ActorAlign.CENTER});
@@ -284,7 +287,7 @@ class Island extends St.BoxLayout {
     // Vinyl mode: the cover turns while playing and stops where it is when paused
     _syncSpin() {
         const enabled = this._settings.get_boolean('art-spin');
-        const spin = enabled && this._hasMusic && this._player?.status === 'Playing';
+        const spin = enabled && this._playing;
         if (spin === !!this._art.get_transition('di-spin'))
             return;
         if (spin) {
@@ -385,6 +388,8 @@ class Island extends St.BoxLayout {
     setPlayer(player, source) {
         this._player = player;
         this._hasMusic = !!player && !!player.trackTitle && player.status !== 'Stopped';
+        // Kept here: the timers below would throw reading a player the shell just closed, which stops them
+        this._playing = this._hasMusic && player.status === 'Playing';
         if (this._hasMusic) {
             this._playButton.child.gicon = icon(player.status === 'Playing' ? 'pause' : 'play');
             this._sourceIcon.gicon = toGicon(source.icon);
@@ -720,8 +725,7 @@ class Island extends St.BoxLayout {
     }
 
     _tickEq() {
-        const playing = this._player?.status === 'Playing';
-        this._targets = this._targets.map(() => playing ? 0.15 + Math.random() * 0.85 : 0);
+        this._targets = this._targets.map(() => this._playing ? 0.15 + Math.random() * 0.85 : 0);
         return GLib.SOURCE_CONTINUE;
     }
 
@@ -729,7 +733,7 @@ class Island extends St.BoxLayout {
     _stepEq(dt) {
         if (!this._eq.visible)
             return;
-        const playing = this._player?.status === 'Playing';
+        const playing = this._playing;
         const ease = 1 - Math.exp(-dt * 10);
         let moving = playing;
         this._levels = this._levels.map((level, i) => {

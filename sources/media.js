@@ -40,20 +40,17 @@ export class MediaSource {
             'NameOwnerChanged', '/org/freedesktop/DBus', 'org.mpris.MediaPlayer2',
             Gio.DBusSignalFlags.MATCH_ARG0_NAMESPACE, (connection, sender, path, iface, signal, params) => {
                 const [name, oldOwner, newOwner] = params.deepUnpack();
-                if (newOwner && !oldOwner)
+                if (oldOwner)
+                    this._removePlayer(name);
+                if (newOwner)
                     this._addPlayer(name);
             });
     }
 
     destroy() {
         Gio.DBus.session.signal_unsubscribe(this._nameOwnerSub);
-        for (const {player, handlerIds} of this._players.values()) {
-            handlerIds.forEach(id => player.disconnect(id));
-            // MprisPlayer has no destroy and these keep it alive, one more copy per lock screen.
-            // Not via _close(): it nulls the proxies, which throws in a ready callback still pending.
-            player._mprisProxy?.disconnectObject(player);
-            player._playerProxy?.disconnectObject(player);
-        }
+        for (const entry of this._players.values())
+            this._release(entry);
         this._players = null;
         this._current = null;
         this._island = null;
@@ -64,21 +61,32 @@ export class MediaSource {
         this._island.setPlayer(this._current, this._current && sourceOf(this._current));
     }
 
+    _release({player, handlerIds}) {
+        handlerIds.forEach(id => player.disconnect(id));
+        // MprisPlayer has no destroy and these keep it alive, one more copy per lock screen.
+        // Not via _close(): it nulls the proxies, which throws in a ready callback still pending.
+        player._mprisProxy?.disconnectObject(player);
+        player._playerProxy?.disconnectObject(player);
+    }
+
+    // The bus is watched directly because GNOME 48 removed MprisPlayer's 'closed' signal
+    _removePlayer(busName) {
+        const entry = this._players.get(busName);
+        if (!entry)
+            return;
+        this._players.delete(busName);
+        this._release(entry);
+        if (this._current === entry.player)
+            this._current = null;
+        this._update();
+    }
+
     _addPlayer(busName) {
         // The ListNames reply can arrive after destroy()
         if (!this._players || this._players.has(busName))
             return;
         const player = new MprisPlayer(busName);
-        const handlerIds = [
-            player.connect('changed', () => this._update(player)),
-            player.connect('closed', () => {
-                this._players.delete(busName);
-                // Its proxies are gone, reading its status would throw
-                if (this._current === player)
-                    this._current = null;
-                this._update();
-            }),
-        ];
+        const handlerIds = [player.connect('changed', () => this._update(player))];
         this._players.set(busName, {player, handlerIds});
     }
 }

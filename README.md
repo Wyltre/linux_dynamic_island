@@ -14,12 +14,12 @@ Hover to expand with controls, click to open the player. Position is configurabl
 (after Activities, left/right of the clock, before the system menu, or wrapped around the clock like the
 iPhone notch). The music visualizer shape (bars, spectrum, segments, solid, wave, ribbon) and color are configurable too.
 
-Supports GNOME Shell 46.
+Supports GNOME Shell 46–49, tested on each with `tests/shell/run.sh` (needs Docker).
 
 ## Install on another computer
 
 ```bash
-gnome-extensions install --force dynamic-island@bjagetic.shell-extension.zip
+gnome-extensions install --force releases/dynamic-island-3.6.zip
 ```
 
 Log out and back in (required on Wayland), then:
@@ -35,3 +35,5 @@ Settings: open the Extensions app → Dynamic Island → ⚙, or run `gnome-exte
 ```bash
 ./pack.sh
 ```
+
+Every version's zip is kept in `releases/`, named after `version-name` in `metadata.json`.
