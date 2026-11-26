@@ -78,6 +78,29 @@
       <default>'#ff6a00'</default>
       <summary>Visualizer color (#rrggbb)</summary>
     </key>
+    <key name="notch-style" type="s">
+      <choices><choice value="black"/><choice value="glass"/></choices>
+      <default>'black'</default>
+      <summary>Look of the island: solid black or translucent glass</summary>
+    </key>
+    <key name="focus-minutes" type="i">
+      <range min="5" max="90"/>
+      <default>25</default>
+      <summary>Focus timer length in minutes</summary>
+    </key>
+    <key name="break-minutes" type="i">
+      <range min="1" max="30"/>
+      <default>5</default>
+      <summary>Break timer length in minutes</summary>
+    </key>
+    <key name="todos" type="as">
+      <default>[]</default>
+      <summary>To-do list, each entry "0|text" or "1|text" when done</summary>
+    </key>
+    <key name="tray" type="as">
+      <default>[]</default>
+      <summary>Files kept in the tray, as file:// URIs</summary>
+    </key>
     <key name="show-volume" type="b">
       <default>true</default>
       <summary>Show volume and brightness changes (replaces GNOME pop-up)</summary>

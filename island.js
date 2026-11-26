@@ -8,6 +8,8 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {Nook} from './nook.js';
+
 const BAR_W = 170;
 const ART_MAX_BYTES = 10 * 1024 * 1024;
 const SPACING = 12;
@@ -156,7 +158,11 @@ class Island extends St.BoxLayout {
         this._artist.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         this._text.add_child(this._title);
         this._text.add_child(this._artist);
-        this.add_child(this._text);
+        // Expanded like NotchNook: track text with the controls under it
+        this._media = new St.BoxLayout({style_class: 'di-media', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        this._media.layout_manager.orientation = Clutter.Orientation.VERTICAL;
+        this._media.add_child(this._text);
+        this.add_child(this._media);
         this.add_child(this._notch);
 
         this._eq = new St.DrawingArea({height: EQ_HEIGHT, y_align: Clutter.ActorAlign.CENTER});
@@ -165,21 +171,15 @@ class Island extends St.BoxLayout {
         this.add_child(this._eq);
         this._eqTimeline = new Clutter.Timeline({actor: this._eq, duration: 1000, repeat_count: -1});
         this._eqTimeline.connect('new-frame', () => this._stepEq(this._eqTimeline.get_delta() / 1000));
-        // Only runs while on screen, a running timeline keeps the frame clock ticking
-        this._eq.connect('notify::mapped', () => {
-            if (this._eq.mapped)
-                this._eqTimeline.start();
-            else
-                this._eqTimeline.stop();
-        });
 
-        this._controls = new St.BoxLayout({visible: false, y_align: Clutter.ActorAlign.CENTER});
+        this._controls = new St.BoxLayout({style_class: 'di-controls', visible: false, x_align: Clutter.ActorAlign.START});
         this._controls.add_child(this._button('previous', () => this._player?.previous()));
         this._playButton = this._button('pause', () => this._player?.playPause());
         this._playButton.add_style_class_name('di-play');
         this._controls.add_child(this._playButton);
         this._controls.add_child(this._button('next', () => this._player?.next()));
-        this.add_child(this._controls);
+        this._media.add_child(this._controls);
+
 
         this._indicatorBox = new St.BoxLayout({style_class: 'di-indicators', visible: false, y_align: Clutter.ActorAlign.CENTER});
         this.add_child(this._indicatorBox);
@@ -201,8 +201,23 @@ class Island extends St.BoxLayout {
         this._toastBox.add_child(this._toastLabel);
         this.add_child(this._toastBox);
 
+        // In the top bar notch the expanded island is the nook: views with tabs
+        this._nook = new Nook(this, key => this._morph(() => this._nook.show(key)), key => this._openNook(key));
+        this.add_child(this._nook);
+        this._syncStyle();
+
         this._place();
         this._applyGeometry(this._compact());
+
+        // Only runs while a visualizer is on screen, a running timeline keeps the frame clock ticking
+        const syncEq = () => {
+            if (this._eq.mapped || this._nook.music.eq.mapped)
+                this._eqTimeline.start();
+            else
+                this._eqTimeline.stop();
+        };
+        this._eq.connect('notify::mapped', syncEq);
+        this._nook.music.eq.connect('notify::mapped', syncEq);
 
         this.connect('notify::hover', () => this._onHover());
         this.connect('notify::width', () => this._reposition());
@@ -221,6 +236,7 @@ class Island extends St.BoxLayout {
             'changed::art-compact', () => this._refresh(),
             'changed::art-spin', () => this._syncSpin(),
             'changed::text-width', () => this._refresh(),
+            'changed::notch-style', () => this._syncStyle(),
             'changed::accent-color', () => {
                 this._accent = accentGradient(settings.get_string('accent-color'));
                 this._eq.queue_repaint();
@@ -253,6 +269,31 @@ class Island extends St.BoxLayout {
         this._slot = null;
         super.destroy();
         slot?.destroy();
+    }
+
+    _syncStyle() {
+        if (this._settings.get_string('notch-style') === 'glass')
+            this.add_style_class_name('di-glass');
+        else
+            this.remove_style_class_name('di-glass');
+    }
+
+    // The nook opens in the notch even with nothing playing
+    get _nookOpen() {
+        return this._isNotch() && this._expanded && !this._toastActive;
+    }
+
+    // Opens the nook on a view by itself (a Claude request, files for the tray); false when there's no notch
+    _openNook(key) {
+        if (!this._isNotch())
+            return false;
+        if (this._expanded) {
+            this._morph(() => this._nook.show(key));
+        } else {
+            this._nook.current = key;
+            this._setExpanded(true);
+        }
+        return true;
     }
 
     _isNotch() {
@@ -315,6 +356,9 @@ class Island extends St.BoxLayout {
         if (position === this._position)
             return;
         this._position = position;
+        // A morph still running would animate a detached actor while we move between parents
+        this._timeline?.stop();
+        this._timeline = null;
         Main.panel.statusArea.dateMenu?.container.disconnectObject(this);
         Main.panel.statusArea.dateMenu?.disconnectObject(this);
         Main.panel.statusArea.dateMenu?.menu.disconnectObject(this);
@@ -369,6 +413,11 @@ class Island extends St.BoxLayout {
     vfunc_button_release_event(event) {
         if (event.get_button() !== Clutter.BUTTON_PRIMARY)
             return Clutter.EVENT_PROPAGATE;
+        // In the notch clicks open the nook; inside it only its buttons react
+        if (this._isNotch()) {
+            this._setExpanded(true);
+            return Clutter.EVENT_STOP;
+        }
         // First click opens the details, the next one opens the player
         if (!this._expanded && this._hasMusic && this._settings.get_string('expand-on') !== 'hover') {
             this._setExpanded(true);
@@ -392,6 +441,7 @@ class Island extends St.BoxLayout {
         this._playing = this._hasMusic && player.status === 'Playing';
         if (this._hasMusic) {
             this._playButton.child.gicon = icon(player.status === 'Playing' ? 'pause' : 'play');
+            this._nook.music.update(player, source, this._playButton.child.gicon);
             this._sourceIcon.gicon = toGicon(source.icon);
             this._sourceLabel.text = source.name;
             this._source.visible = this._expanded && !!source.name;
@@ -400,6 +450,8 @@ class Island extends St.BoxLayout {
                 this._trackKey = key;
                 this._swapTrack(player);
             }
+        } else {
+            this._nook.music.update(null);
         }
         this._refresh();
         this._syncSpin();
@@ -473,23 +525,27 @@ class Island extends St.BoxLayout {
     _refresh() {
         const hasIndicators = this._indicators.size > 0;
         this._morph(() => {
-            const music = this._hasMusic && !this._toastActive;
+            const nook = this._nookOpen;
+            const music = this._hasMusic && !this._toastActive && !nook;
             const expanded = music && this._expanded;
-            const notch = this._isNotch() && !expanded;
+            const notch = this._isNotch() && !expanded && !nook;
             this._art.visible = music && (expanded || this._settings.get_boolean('art-compact'));
             this._text.visible = music && !notch;
+            this._media.visible = music && !notch;
+            this._nook.visible = nook;
             this._notch.visible = notch;
             this._artist.visible = expanded;
             this._source.visible = expanded && !!this._sourceLabel.text;
             this._controls.visible = expanded;
             this._eq.visible = music && !expanded;
-            this._indicatorBox.visible = !this._toastActive && hasIndicators;
+            this._indicatorBox.visible = !this._toastActive && !nook && hasIndicators;
             this._toastBox.visible = this._toastActive;
         });
         // Floating island steps aside for fullscreen video (in the top bar it hides with the panel); toasts still
         // show because they replace the shell's OSD. Not trackFullscreen: it would force a hidden island visible.
         const fullscreen = !this._slot && Main.layoutManager.primaryMonitor?.inFullscreen;
-        this._setShown(this._toastActive || (!fullscreen && (this._hasMusic || hasIndicators)));
+        // The notch stays as a black pill around the clock, ready to open
+        this._setShown(this._toastActive || (!fullscreen && (this._hasMusic || hasIndicators || this._isNotch())));
         this._fitSlot();
     }
 
@@ -523,8 +579,10 @@ class Island extends St.BoxLayout {
         const hover = this._isNotch()
             ? (this.hover || dateMenu.hover) && !dateMenu.menu.isOpen
             : this.hover;
-        // In click mode hovering only closes the details (when the pointer leaves)
-        if (hover && this._settings.get_string('expand-on') === 'click')
+        if (!hover && this._nook.busy)
+            return;
+        // In click mode hovering only closes the details (when the pointer leaves); the notch opens on hover like a real one
+        if (hover && this._settings.get_string('expand-on') === 'click' && !this._isNotch())
             return;
         this._hoverId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, hover ? 90 : 220, () => {
             this._hoverId = 0;
@@ -537,11 +595,16 @@ class Island extends St.BoxLayout {
         if (expanded === this._expanded)
             return;
         this._expanded = expanded;
+        if (expanded && this._isNotch())
+            this._nook.open(this._hasMusic);
+        else if (!expanded)
+            this._nook.closed();
         this._refresh();
-        if (!this._hasMusic || this._toastActive)
+        if (this._toastActive || (!this._hasMusic && !this._isNotch()))
             return;
         // Newly revealed content fades in once the island has started growing
-        for (const actor of expanded ? [this._source, this._artist, this._controls] : [this._eq]) {
+        const nook = this._isNotch() ? [this._nook] : [this._source, this._artist, this._controls];
+        for (const actor of expanded ? nook : [this._eq]) {
             actor.opacity = 0;
             actor.ease({opacity: 255, duration: 250, delay: 120, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         }
@@ -558,7 +621,7 @@ class Island extends St.BoxLayout {
 
         this.set_size(-1, -1);
         change();
-        this._layout = this._expanded && this._hasMusic && !this._toastActive ? this._expandedGeometry() : this._compact();
+        this._layout = (this._nookOpen || (this._expanded && this._hasMusic && !this._toastActive)) ? this._expandedGeometry() : this._compact();
         const to = this._layout;
         this._applyGeometry(to);
         const [, toWidth] = this.get_preferred_width(-1);
@@ -712,6 +775,7 @@ class Island extends St.BoxLayout {
 
     _setArtBackground(uri) {
         this._artBackground = uri ? `background-image: url("${uri}");` : '';
+        this._nook.music.setArt(this._artBackground);
         this._applyGeometry(this._geometry);
     }
 
@@ -721,6 +785,7 @@ class Island extends St.BoxLayout {
 
     _setEqStyle() {
         this._eq.width = this._eqWidth();
+        this._nook.music.eq.width = this._eqWidth();
         this._refresh();
     }
 
@@ -731,7 +796,8 @@ class Island extends St.BoxLayout {
 
     // Eases levels toward their targets each frame; skips repaints once a paused visualizer has settled
     _stepEq(dt) {
-        if (!this._eq.visible)
+        const areas = [this._eq, this._nook.music.eq].filter(area => area.mapped);
+        if (!areas.length)
             return;
         const playing = this._playing;
         const ease = 1 - Math.exp(-dt * 10);
@@ -744,7 +810,7 @@ class Island extends St.BoxLayout {
         if (playing)
             this._phase += dt * 5;
         if (moving)
-            this._eq.queue_repaint();
+            areas.forEach(area => area.queue_repaint());
     }
 
     // Level at x (0..1) between the sample points, cosine-smoothed

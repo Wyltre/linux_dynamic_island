@@ -2,3 +2,4 @@
 schemas/gschemas.compiled
 .shexli-check/
 !releases/*.zip
+.venv/

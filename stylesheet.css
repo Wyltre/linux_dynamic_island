@@ -5,11 +5,13 @@
 .di-source { spacing: 6px; }
 .di-source-icon { icon-size: 14px; }
 .di-source-label { color: #a1a1a6; font-size: 8.5pt; font-weight: bold; }
-.di-btn { padding: 8px; border-radius: 999px; }
+.di-media { spacing: 4px; }
+.di-controls { spacing: 2px; }
+.di-btn { padding: 6px; border-radius: 999px; }
 .di-btn:hover { background-color: rgba(255,255,255,0.14); }
 .di-btn:active { background-color: rgba(255,255,255,0.25); }
-.di-btn StIcon { icon-size: 22px; }
-.di-play StIcon { icon-size: 30px; }
+.di-btn StIcon { icon-size: 18px; }
+.di-play StIcon { icon-size: 24px; }
 .di-indicators { spacing: 6px; min-height: 26px; }
 .di-chip { padding: 3px 5px; border-radius: 999px; }
 .di-chip:hover { background-color: rgba(255,255,255,0.12); }
@@ -21,3 +23,110 @@
 .di-toast-label { color: #fff; font-weight: bold; font-size: 10pt; max-width: 300px; }
 .di-level { height: 8px; border-radius: 4px; background-color: rgba(255,255,255,0.2); }
 .di-level-fill { height: 8px; border-radius: 4px; background-color: #fff; }
+.di-glass { background-color: rgba(28,28,30,0.78); border: 1px solid rgba(255,255,255,0.12); border-top-width: 0; }
+.di-nook { spacing: 12px; min-width: 420px; }
+.di-nook-tabs { spacing: 2px; padding: 3px; border-radius: 999px; background-color: rgba(255,255,255,0.08); }
+.di-nook-tab { padding: 4px 9px; border-radius: 999px; color: #a1a1a6; }
+.di-nook-tab:hover { background-color: rgba(255,255,255,0.1); color: #fff; }
+.di-nook-tab:checked { background-color: rgba(255,255,255,0.16); color: #fff; }
+.di-nook-tab-box { spacing: 6px; font-size: 9pt; font-weight: bold; }
+.di-nook-tab-icon { icon-size: 14px; }
+.di-music { spacing: 12px; width: 340px; padding: 4px 4px 0 4px; }
+.di-music-top { spacing: 12px; }
+.di-music-art { background-size: cover; background-color: #1c1c1e; border-radius: 12px; }
+.di-music-badge { icon-size: 16px; margin: -4px; padding: 3px; border-radius: 7px; background-color: #1c1c1e; }
+.di-music-title { color: #fff; font-weight: bold; font-size: 11pt; }
+.di-music-artist { color: #8e8e93; font-size: 9.5pt; }
+.di-music-controls { padding: 0 6px; }
+.di-music-controls .di-btn StIcon { icon-size: 22px; }
+.di-music-side StIcon { icon-size: 16px; color: #8e8e93; }
+.di-music-side:checked StIcon { color: #fff; }
+.di-music-play { background-color: rgba(255,255,255,0.14); padding: 10px; }
+.di-music-play StIcon { icon-size: 22px; }
+.di-calendar { spacing: 22px; padding: 2px 6px 0 6px; }
+.di-agenda { spacing: 6px; width: 230px; }
+.di-agenda-header { spacing: 5px; font-weight: bold; font-size: 10pt; }
+.di-agenda-weekday { color: #ff453a; }
+.di-agenda-day { color: #fff; }
+.di-agenda-week { color: #8e8e93; }
+.di-agenda-date { color: #636366; font-size: 7.5pt; font-weight: bold; padding-top: 2px; }
+.di-agenda-empty { color: #8e8e93; font-size: 9pt; padding-top: 6px; }
+.di-event { spacing: 8px; padding: 6px 8px; border-radius: 8px; background-color: rgba(10,132,255,0.16); }
+.di-event-bar { width: 3px; border-radius: 2px; background-color: #0a84ff; }
+.di-event-summary { color: #64b0ff; font-weight: bold; font-size: 9.5pt; }
+.di-event-time { color: #8e8e93; font-size: 8pt; }
+.di-month { spacing: 4px; }
+.di-month-title { color: #ff453a; font-weight: bold; font-size: 10pt; }
+.di-month-weekday { color: #8e8e93; font-size: 8pt; font-weight: bold; text-align: center; }
+.di-month-cell { width: 28px; spacing: 1px; }
+.di-month-day { color: #fff; font-size: 9pt; font-weight: bold; font-feature-settings: "tnum"; width: 22px; height: 22px; border-radius: 11px; text-align: center; }
+.di-month-today { background-color: #ff453a; }
+.di-month-dot { width: 3px; height: 3px; border-radius: 2px; background-color: #8e8e93; }
+.di-focus { spacing: 26px; padding: 2px 6px 0 6px; }
+.di-timer { spacing: 8px; width: 200px; }
+.di-timer-modes { spacing: 6px; }
+.di-timer-mode { padding: 4px 14px; border-radius: 999px; color: #8e8e93; font-weight: bold; font-size: 9pt; background-color: rgba(255,255,255,0.08); }
+.di-timer-mode:hover { color: #fff; }
+.di-timer-mode:checked { color: #ff9f0a; background-color: rgba(255,159,10,0.2); }
+.di-timer-clock { spacing: 10px; }
+.di-timer-time { color: #ff9f0a; font-size: 26pt; font-weight: bold; font-feature-settings: "tnum"; min-width: 110px; text-align: center; }
+.di-timer-adjust { padding: 6px; border-radius: 999px; color: #a1a1a6; background-color: rgba(255,255,255,0.08); }
+.di-timer-adjust:hover { color: #fff; background-color: rgba(255,255,255,0.16); }
+.di-timer-adjust StIcon { icon-size: 12px; }
+.di-timer-actions { spacing: 8px; }
+.di-timer-start { padding: 6px 18px; border-radius: 999px; color: #ff9f0a; font-weight: bold; font-size: 10pt; background-color: rgba(255,159,10,0.22); }
+.di-timer-start:hover { background-color: rgba(255,159,10,0.32); }
+.di-timer-reset { padding: 7px; border-radius: 999px; color: #a1a1a6; background-color: rgba(255,255,255,0.08); }
+.di-timer-reset:hover { color: #fff; }
+.di-timer-reset StIcon { icon-size: 14px; }
+.di-todos { spacing: 6px; width: 230px; padding-left: 20px; border-left: 1px solid rgba(255,255,255,0.1); }
+.di-todos-header { font-size: 8.5pt; font-weight: bold; }
+.di-todos-title { color: #8e8e93; }
+.di-todos-count { color: #8e8e93; }
+.di-todos-list { spacing: 2px; }
+.di-todo { spacing: 8px; padding: 2px 0; }
+.di-todo-check { width: 16px; height: 16px; border-radius: 8px; border: 1.5px solid #ff9f0a; }
+.di-todo-check StIcon { icon-size: 10px; color: #000; }
+.di-todo-done { background-color: #ff9f0a; }
+.di-todo-text { color: #fff; font-size: 9.5pt; }
+.di-todo-text-done { color: #636366; text-decoration: line-through; }
+.di-todo-remove { padding: 2px; border-radius: 999px; color: #8e8e93; }
+.di-todo-remove:hover { color: #fff; background-color: rgba(255,255,255,0.12); }
+.di-todo-remove StIcon { icon-size: 10px; }
+.di-todos-empty { color: #636366; font-size: 9pt; }
+.di-todos-add { padding: 4px 12px; border-radius: 999px; color: #ff9f0a; font-size: 8.5pt; font-weight: bold; background-color: rgba(255,159,10,0.16); }
+.di-todos-add:hover { background-color: rgba(255,159,10,0.28); }
+.di-todos-entry { font-size: 9.5pt; padding: 4px 10px; border-radius: 8px; color: #fff; background-color: rgba(255,255,255,0.1); caret-color: #ff9f0a; selection-background-color: #ff9f0a; }
+.di-agents { spacing: 8px; width: 520px; padding: 2px 6px 0 6px; }
+.di-agents-header { font-size: 8.5pt; font-weight: bold; }
+.di-agents-title { color: #d97757; }
+.di-agents-count { color: #8e8e93; }
+.di-agents-list { spacing: 6px; }
+.di-agents-empty { color: #636366; font-size: 9pt; padding: 6px 0; }
+.di-agents-more { color: #8e8e93; font-size: 8.5pt; }
+.di-agent-card { spacing: 8px; padding: 8px 8px 8px 12px; border-radius: 12px; background-color: rgba(255,255,255,0.07); }
+.di-agent-meta { color: #8e8e93; font-size: 8pt; font-weight: bold; }
+.di-agent-detail { color: #fff; font-family: monospace; font-size: 9pt; }
+.di-agent-deny, .di-agent-allow { padding: 5px 14px; border-radius: 999px; font-weight: bold; font-size: 9pt; }
+.di-agent-deny { color: #fff; background-color: rgba(255,255,255,0.12); }
+.di-agent-deny:hover { background-color: rgba(255,255,255,0.2); }
+.di-agent-allow { color: #000; background-color: #30d158; }
+.di-agent-allow:hover { background-color: #4ade80; }
+.di-tray { spacing: 8px; width: 520px; padding: 2px 6px 0 6px; }
+.di-tray-header { font-size: 8.5pt; font-weight: bold; }
+.di-tray-title { color: #8e8e93; }
+.di-tray-clear { color: #8e8e93; padding: 1px 8px; border-radius: 999px; }
+.di-tray-clear:hover { color: #fff; background-color: rgba(255,255,255,0.12); }
+.di-tray-tiles { spacing: 6px; min-height: 92px; }
+.di-tray-empty { spacing: 6px; padding: 18px; border-radius: 14px; border: 1.5px dashed rgba(255,255,255,0.25); color: #8e8e93; font-size: 9pt; }
+.di-tray-empty-icon { icon-size: 22px; color: #fff; }
+.di-tray-more { color: #8e8e93; font-weight: bold; padding: 0 6px; }
+.di-tile { width: 78px; spacing: 2px; }
+.di-tile-open { padding: 6px 4px; border-radius: 12px; }
+.di-tile-open:hover { background-color: rgba(255,255,255,0.1); }
+.di-tile-icon { icon-size: 40px; }
+.di-tile-name { color: #fff; font-size: 8pt; text-align: center; padding-top: 4px; }
+.di-tile-actions { spacing: 0; }
+.di-tile-action { padding: 3px; border-radius: 999px; color: #a1a1a6; }
+.di-tile-action:hover { color: #fff; background-color: rgba(255,255,255,0.14); }
+.di-tile-action StIcon { icon-size: 11px; }

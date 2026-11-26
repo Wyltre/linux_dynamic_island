@@ -21,6 +21,8 @@ const ART_SHAPES = [['auto', 'Auto (round, rounded when expanded)'], ['circle', 
 
 const ART_BORDERS = [['none', 'None'], ['subtle', 'Subtle'], ['white', 'White'], ['accent', 'Visualizer color']];
 
+const STYLES = [['black', 'Black'], ['glass', 'Glass']];
+
 const EXPAND_ON = [['hover', 'Hover'], ['click', 'Click'], ['both', 'Hover or click']];
 
 const FEATURES = [
@@ -75,6 +77,15 @@ export default class DynamicIslandPrefs extends ExtensionPreferences {
         });
         expandOn.connect('notify::selected', () => settings.set_string('expand-on', EXPAND_ON[expandOn.selected][0]));
 
+        const style = new Adw.ComboRow({
+            title: 'Style',
+            subtitle: 'Glass is translucent; black looks like a real notch',
+            model: Gtk.StringList.new(STYLES.map(p => p[1])),
+            selected: Math.max(0, STYLES.findIndex(p => p[0] === settings.get_string('notch-style'))),
+        });
+        style.connect('notify::selected', () => settings.set_string('notch-style', STYLES[style.selected][0]));
+
+        group.add(style);
         group.add(width);
         group.add(textWidth);
         group.add(expandOn);

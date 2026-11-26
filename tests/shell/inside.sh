@@ -15,7 +15,7 @@ FAILS=0
 # No system bus in a container, and the shell won't start without one; nothing answers there, like on a bare system
 export DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS
 mkdir -p "$E"
-cp -r $SRC/extension.js $SRC/island.js $SRC/prefs.js $SRC/metadata.json $SRC/stylesheet.css $SRC/icons $SRC/sources $SRC/schemas "$E/"
+cp -r $SRC/extension.js $SRC/island.js $SRC/nook.js $SRC/nook $SRC/claude $SRC/nautilus $SRC/prefs.js $SRC/metadata.json $SRC/stylesheet.css $SRC/icons $SRC/sources $SRC/schemas "$E/"
 glib-compile-schemas "$E/schemas"
 sed -i 's/^    enable() {$/    enable() {\n        global.context.unsafe_mode = true;/' "$E/extension.js"
 head -c 2000 /dev/urandom > /tmp/not-an-image; cp "$SRC/icon.png" /tmp/art.png; mkfifo /tmp/fifo
@@ -26,7 +26,8 @@ gsettings set org.gnome.shell welcome-dialog-last-shown-version '999'
 # GNOME 47 crashes asking localed for the defaults when none are set, and a container has no localed
 gsettings set org.gnome.desktop.input-sources sources "[('xkb', 'us')]"
 NO_X11=$(gnome-shell --help 2>&1 | grep -q -- --no-x11 && echo --no-x11)
-gnome-shell --headless --wayland $NO_X11 --virtual-monitor 1280x720 --wayland-display di-test > $LOG 2>&1 &
+# GTK apps the shell starts (the drop target) need cairo here: no GPU in the container
+GSK_RENDERER=cairo gnome-shell --headless --wayland $NO_X11 --virtual-monitor 1280x720 --wayland-display di-test > $LOG 2>&1 &
 SP=$!
 
 ISLAND="Main.extensionManager.lookup('$U').stateObj._island"
@@ -83,7 +84,8 @@ for pos in top-center top-left bottom-right panel-left panel-center-left panel-c
     check "$pos shown" "$SHOWN && $ISLAND.visible && $ISLAND.get_parent() !== null" true
     ev "$ISLAND._setExpanded(true)" > /dev/null; sleep 0.8
     check "$pos expands" "$ISLAND._expanded && $ISLAND.get_transition('opacity') === null && $ISLAND.opacity === 255" true
-    check "$pos stacks title over artist" "$ISLAND._title.get_transformed_position()[1] < $ISLAND._artist.get_transformed_position()[1]" true
+    # The notch opens the nook instead of the title/artist row
+    [ "$pos" = panel-notch ] || check "$pos stacks title over artist" "$ISLAND._title.get_transformed_position()[1] < $ISLAND._artist.get_transformed_position()[1]" true
     ev "$ISLAND._setExpanded(false)" > /dev/null; sleep 0.8
 done
 
@@ -112,6 +114,70 @@ echo '- progress'
 gdbus emit --session --object-path /t --signal com.canonical.Unity.LauncherEntry.Update 'application://x.desktop' "{'progress-visible':<true>,'progress':<0.5>}" > /dev/null
 sleep 1
 check 'chip is gone after the sender left' "$ISLAND._indicators.size" 0
+
+echo '- nook'
+gsettings --schemadir "$E/schemas" set org.gnome.shell.extensions.dynamic-island position panel-notch; sleep 0.4
+ev "$ISLAND._setExpanded(true)" > /dev/null; sleep 0.8
+check 'nook opens in the notch' "$ISLAND._nook.visible" true
+check 'nook has its tabs' "$ISLAND._nook.tabCount" 5
+check 'music view first while playing' "$ISLAND._nook.current" '"music"'
+check 'nook shows the track' "$ISLAND._nook.music._title.text" '"Set"'
+ev "$ISLAND._nook._views.get('calendar').button.emit('clicked', 1)" > /dev/null; sleep 0.8
+check 'calendar tab switches' "$ISLAND._nook.calendar.visible && !$ISLAND._nook.music.visible" true
+check 'month grid is built' "$ISLAND._nook.calendar._month.get_n_children()" 2
+ev "$ISLAND._nook._views.get('focus').button.emit('clicked', 1)" > /dev/null; sleep 0.8
+check 'focus tab switches' "$ISLAND._nook.focus.visible" true
+FOCUS="$ISLAND._nook.focus"
+ev "$FOCUS._startEdit(); $FOCUS._entry.text = 'Ship 3.7'; $FOCUS._endEdit(true)" > /dev/null; sleep 0.3
+check 'to-do is saved' "$FOCUS._todos()[0].text" '"Ship 3.7"'
+check 'grab is released' "$FOCUS.editing" false
+ev "$FOCUS._list.get_child_at_index(0).get_child_at_index(0).emit('clicked', 1)" > /dev/null; sleep 0.3
+check 'to-do can be checked' "$FOCUS._todos()[0].done" true
+ev "$FOCUS._start()" > /dev/null; sleep 1.5
+check 'timer runs' "$FOCUS.running && $FOCUS._remaining < 1500" true
+check 'countdown chip on the notch' "$ISLAND._indicators.has('focus')" true
+ev "$FOCUS._endAt = imports.gi.GLib.get_monotonic_time()" > /dev/null; sleep 1
+check 'timer finishes into a break' "!$FOCUS.running && $FOCUS._mode === 'break'" true
+check 'chip goes away' "$ISLAND._indicators.has('focus')" false
+ev "$ISLAND._setExpanded(false)" > /dev/null; sleep 0.8
+echo '- tray'
+touch /tmp/notes.txt /tmp/gone.txt
+NAUTILUS_SCRIPT_SELECTED_URIS=$'file:///tmp/art.png\nfile:///tmp/notes.txt\nfile:///tmp/gone.txt\n' "$E/nautilus/Send to notch"
+sleep 1
+check 'files reach the tray' "$ISLAND._nook.tray.count" 3
+check 'tray opens by itself' "$ISLAND._expanded && $ISLAND._nook.current === 'tray'" true
+rm /tmp/gone.txt
+ev "$ISLAND._nook.tray._build()" > /dev/null; sleep 0.3
+check 'missing files drop out' "$ISLAND._nook.tray.count" 2
+ev "$ISLAND._nook.tray._tiles.get_child_at_index(0).get_child_at_index(1).get_child_at_index(2).emit('clicked', 1)" > /dev/null; sleep 0.3
+check 'remove takes a file out' "$ISLAND._nook.tray.count" 1
+ev "$ISLAND._setExpanded(false)" > /dev/null; sleep 0.8
+ev "Main.xdndHandler.emit('drag-begin', 0)" > /dev/null; sleep 4
+DROPWIN="global.get_window_actors().map(a => a.meta_window).find(w => w.title === 'dynamic-island-drop-target')"
+check 'dragging opens the tray' "$ISLAND._expanded && $ISLAND._nook.current === 'tray'" true
+check 'drop window sits over the tray' "$DROPWIN?.get_frame_rect().y === Main.panel.height && $DROPWIN.is_above()" true
+ev "Main.xdndHandler.emit('drag-end')" > /dev/null; sleep 2.5
+check 'drop window goes after the drag' "!$DROPWIN && !$ISLAND._nook.drop.active" true
+ev "$ISLAND._setExpanded(false)" > /dev/null; sleep 0.8
+HOOK="gjs -m $E/claude/notch-hook.js"
+REQ='{"hook_event_name":"PermissionRequest","cwd":"/home/u/shop","tool_name":"Bash","tool_input":{"command":"npm test"}}'
+echo "$REQ" | $HOOK > /tmp/hook-allow.out 2>/dev/null &
+sleep 1.5
+check 'claude request opens the nook' "$ISLAND._expanded && $ISLAND._nook.current === 'agents'" true
+check 'request card shows the command' "$ISLAND._nook.agents._list.get_child_at_index(0).get_child_at_index(0).get_child_at_index(1).text" '"npm test"'
+check 'nook stays open while it waits' "$ISLAND._nook.busy" true
+ev "$ISLAND._nook.agents._list.get_child_at_index(0).get_child_at_index(2).emit('clicked', 1)" > /dev/null; sleep 1
+check 'allow reaches Claude Code' "$(grep -c '"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}' /tmp/hook-allow.out)" 1
+echo "$REQ" | $HOOK > /tmp/hook-deny.out 2>/dev/null &
+sleep 1.5
+ev "$ISLAND._nook.agents._list.get_child_at_index(0).get_child_at_index(1).emit('clicked', 1)" > /dev/null; sleep 1
+check 'deny reaches Claude Code' "$(grep -c '"behavior":"deny"' /tmp/hook-deny.out)" 1
+echo "$REQ" | $HOOK > /dev/null 2>&1 &
+HP=$!; sleep 1.5; kill $HP; sleep 1
+check 'card goes when the hook is gone' "$ISLAND._nook.agents.pending" 0
+ev "$ISLAND._setExpanded(false)" > /dev/null; sleep 0.8
+check 'nook closes' "$ISLAND._nook.visible" false
+check 'notch stays shown' "$SHOWN" true
 
 echo '- click'
 CLICK="$ISLAND.vfunc_button_release_event({get_button: () => 1})"
@@ -145,6 +211,8 @@ check 'back after fullscreen' "$SHOWN && $ISLAND.visible && $ISLAND.opacity === 
 unset GDK_BACKEND GSK_RENDERER
 
 echo '- settings window'
+# Up to GNOME 48 the prefs app is D-Bus activated and only sees the activation environment
+gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.UpdateActivationEnvironment "{'WAYLAND_DISPLAY': 'di-test', 'GSK_RENDERER': 'cairo'}" > /dev/null
 gnome-extensions prefs $U > /dev/null 2>&1 &
 sleep 5
 check 'settings window opens' "global.display.list_all_windows().some(w => w.get_title()?.includes('Dynamic Island'))" true
@@ -178,6 +246,8 @@ gnome-extensions enable $U; sleep 2
 echo '- all players gone'
 pkill -f fake-player.js
 sleep 2
+check 'notch stays when nothing plays' "$SHOWN" true
+gsettings --schemadir "$E/schemas" set org.gnome.shell.extensions.dynamic-island position top-center; sleep 1
 check 'hides when nothing plays' "$SHOWN" false
 check 'nothing current' "$ISLAND._player === null" true
 sleep 1

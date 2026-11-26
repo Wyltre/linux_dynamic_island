@@ -14,12 +14,40 @@ Hover to expand with controls, click to open the player. Position is configurabl
 (after Activities, left/right of the clock, before the system menu, or wrapped around the clock like the
 iPhone notch). The music visualizer shape (bars, spectrum, segments, solid, wave, ribbon) and color are configurable too.
 
-Supports GNOME Shell 46–49, tested on each with `tests/shell/run.sh` (needs Docker).
+Supports GNOME Shell 46–51, tested on each with `tests/shell/run.sh` (needs Docker).
+
+## The notch
+
+With the position set to *around the clock*, the island is a notch that is always there. Hover the clock and it
+opens into tabs, switched from the pill at the bottom:
+
+- **Music**: cover, title, visualizer, shuffle / previous / play / next / open the player.
+- **Calendar**: the coming week's events (from GNOME Calendar and Online Accounts) and the month.
+- **Focus**: a Pomodoro timer (its countdown stays on the notch while it runs) and a to-do list.
+- **Tray**: files kept for later. Drag a file from any app onto the notch, or in Files right-click › Scripts ›
+  *Send to notch*. To get the script: `ln -s ~/.local/share/gnome-shell/extensions/dynamic-island@bjagetic/nautilus/"Send to notch" ~/.local/share/nautilus/scripts/`
+- **Claude**: approve or deny Claude Code permission requests. Add to `~/.claude/settings.json`
+  (Notification and Stop are optional, they show when Claude waits or is done):
+
+```json
+"hooks": {
+  "PermissionRequest": [{"hooks": [{"type": "command", "timeout": 600,
+    "command": "gjs -m $HOME/.local/share/gnome-shell/extensions/dynamic-island@bjagetic/claude/notch-hook.js"}]}],
+  "Notification": [{"hooks": [{"type": "command", "timeout": 10,
+    "command": "gjs -m $HOME/.local/share/gnome-shell/extensions/dynamic-island@bjagetic/claude/notch-hook.js"}]}],
+  "Stop": [{"hooks": [{"type": "command", "timeout": 10,
+    "command": "gjs -m $HOME/.local/share/gnome-shell/extensions/dynamic-island@bjagetic/claude/notch-hook.js"}]}]
+}
+```
+
+When the notch isn't running or nobody answers, the hook stays silent and Claude Code asks in the terminal.
+
+The look (black or glass) is in the settings.
 
 ## Install on another computer
 
 ```bash
-gnome-extensions install --force releases/dynamic-island-3.6.zip
+gnome-extensions install --force releases/dynamic-island-3.7.zip
 ```
 
 Log out and back in (required on Wayland), then:

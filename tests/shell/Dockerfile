@@ -1,5 +1,5 @@
 # Real GNOME Shell for tests/shell/run.sh. BASE picks the version:
-# ubuntu:24.04 = 46, fedora:41 = 47, fedora:42 = 48, fedora:43 = 49
+# ubuntu:24.04 = 46, fedora:41 = 47, fedora:42 = 48, fedora:43 = 49, fedora:44 = 50, fedora:45 = 51
 ARG BASE=fedora:43
 FROM ${BASE}
 RUN if command -v dnf >/dev/null; then \

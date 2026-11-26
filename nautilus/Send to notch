@@ -1,0 +1,3 @@
+#!/bin/sh
+# Nautilus script: select files, right-click › Scripts › Send to notch
+exec gjs -m "$(dirname "$(readlink -f "$0")")/send-to-notch.js"
