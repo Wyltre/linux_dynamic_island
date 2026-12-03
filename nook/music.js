@@ -13,7 +13,7 @@ const PLAYER_IFACE = 'org.mpris.MediaPlayer2.Player';
 export const MusicView = GObject.registerClass(
 class MusicView extends St.BoxLayout {
     _init(island) {
-        super._init({style_class: 'di-music'});
+        super._init({style_class: 'di-music', x_expand: true});
         this.layout_manager.orientation = Clutter.Orientation.VERTICAL;
         this._player = null;
 

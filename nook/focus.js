@@ -1,3 +1,4 @@
+import Cairo from 'cairo';
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
@@ -17,6 +18,102 @@ function iconButton(iconName, styleClass, callback, accessibleName) {
     button.connect('clicked', callback);
     return button;
 }
+
+function setChecked(actor, checked) {
+    if (checked)
+        actor.add_style_pseudo_class('checked');
+    else
+        actor.remove_style_pseudo_class('checked');
+}
+
+const PX_PER_MINUTE = 9;
+const [OR, OG, OB] = [1, 0.624, 0.039];
+
+// Minute ruler centered on the current length: drag it or scroll over it to change the length
+const Ruler = GObject.registerClass(
+class Ruler extends St.DrawingArea {
+    _init(onChange) {
+        super._init({style_class: 'di-timer-ruler', reactive: true, x_expand: true});
+        this._value = 0;
+        this._dragX = null;
+        this.connect('repaint', () => this._draw());
+        this.connect('scroll-event', (actor, event) => {
+            const direction = event.get_scroll_direction();
+            if (direction === Clutter.ScrollDirection.UP || direction === Clutter.ScrollDirection.LEFT)
+                onChange(this._value - 1);
+            else if (direction === Clutter.ScrollDirection.DOWN || direction === Clutter.ScrollDirection.RIGHT)
+                onChange(this._value + 1);
+            return Clutter.EVENT_STOP;
+        });
+        this.connect('button-press-event', (actor, event) => {
+            this._dragX = event.get_coords()[0];
+            this._dragValue = this._value;
+            return Clutter.EVENT_STOP;
+        });
+        this.connect('motion-event', (actor, event) => {
+            if (this._dragX === null)
+                return Clutter.EVENT_PROPAGATE;
+            // The release can land outside the ruler, so a motion without the button ends the drag
+            if (!(event.get_state() & Clutter.ModifierType.BUTTON1_MASK)) {
+                this._dragX = null;
+                return Clutter.EVENT_PROPAGATE;
+            }
+            onChange(Math.round(this._dragValue - (event.get_coords()[0] - this._dragX) / PX_PER_MINUTE));
+            return Clutter.EVENT_STOP;
+        });
+        this.connect('button-release-event', () => {
+            this._dragX = null;
+            return Clutter.EVENT_STOP;
+        });
+    }
+
+    setValue(value) {
+        if (value === this._value)
+            return;
+        this._value = value;
+        this.queue_repaint();
+    }
+
+    _draw() {
+        const cr = this.get_context();
+        const [width, height] = this.get_surface_size();
+        const mid = Math.round(width / 2) + 0.5;
+        cr.selectFontFace('Sans', Cairo.FontSlant.NORMAL, Cairo.FontWeight.NORMAL);
+        cr.setFontSize(9);
+        cr.setLineWidth(1.5);
+        const reach = Math.floor(mid / PX_PER_MINUTE);
+        for (let minute = Math.max(0, this._value - reach); minute <= this._value + reach; minute++) {
+            const x = mid + (minute - this._value) * PX_PER_MINUTE;
+            // Ticks fade toward the edges
+            const fade = 1 - Math.abs(x - mid) / mid;
+            const major = minute % 5 === 0;
+            if (major) {
+                const text = String(minute);
+                cr.setSourceRGBA(1, 1, 1, 0.45 * fade);
+                cr.moveTo(x - cr.textExtents(text).width / 2, 9);
+                cr.showText(text);
+            }
+            if (minute <= this._value)
+                cr.setSourceRGBA(OR, OG, OB, fade);
+            else
+                cr.setSourceRGBA(1, 1, 1, 0.3 * fade);
+            cr.moveTo(x, major ? 14 : 18);
+            cr.lineTo(x, height - 8);
+            cr.stroke();
+        }
+        cr.setSourceRGBA(1, 1, 1, 1);
+        cr.setLineWidth(2);
+        cr.moveTo(mid, 12);
+        cr.lineTo(mid, height - 7);
+        cr.stroke();
+        cr.setSourceRGBA(OR, OG, OB, 1);
+        cr.moveTo(mid - 4, height);
+        cr.lineTo(mid + 4, height);
+        cr.lineTo(mid, height - 6);
+        cr.fill();
+        cr.$dispose();
+    }
+});
 
 // Pomodoro timer on the left, to-do list on the right. The timer keeps running with the nook closed
 // and shows its countdown as an indicator chip on the notch.
@@ -50,6 +147,10 @@ class FocusView extends St.BoxLayout {
     _buildTimer() {
         const box = new St.BoxLayout({style_class: 'di-timer', y_align: Clutter.ActorAlign.CENTER});
         box.layout_manager.orientation = Clutter.Orientation.VERTICAL;
+
+        // Mode switch and minute ruler, only while the timer is idle
+        this._setup = new St.BoxLayout({style_class: 'di-timer-setup'});
+        this._setup.layout_manager.orientation = Clutter.Orientation.VERTICAL;
         const modes = new St.BoxLayout({style_class: 'di-timer-modes', x_align: Clutter.ActorAlign.CENTER});
         this._modeButtons = {};
         for (const [key, [title]] of Object.entries(MODES)) {
@@ -58,24 +159,36 @@ class FocusView extends St.BoxLayout {
             modes.add_child(button);
             this._modeButtons[key] = button;
         }
-        box.add_child(modes);
+        this._setup.add_child(modes);
+        this._ruler = new Ruler(minutes => this._setMinutes(minutes));
+        this._setup.add_child(this._ruler);
+        box.add_child(this._setup);
 
-        const clock = new St.BoxLayout({style_class: 'di-timer-clock', x_align: Clutter.ActorAlign.CENTER});
-        this._less = iconButton('list-remove-symbolic', 'di-timer-adjust', () => this._adjust(-1), 'Shorter');
-        this._time = new St.Label({style_class: 'di-timer-time', y_align: Clutter.ActorAlign.CENTER});
-        this._more = iconButton('list-add-symbolic', 'di-timer-adjust', () => this._adjust(1), 'Longer');
-        clock.add_child(this._less);
+        const row = new St.BoxLayout({style_class: 'di-timer-row', x_align: Clutter.ActorAlign.CENTER});
+        this._startButton = new St.Button({style_class: 'di-timer-start', label: 'Start Timer', y_align: Clutter.ActorAlign.CENTER});
+        this._startButton.connect('clicked', () => this._start());
+        // shortcut: the sound choice lives only until the shell restarts, add a setting if people ask for it
+        this._sound = true;
+        this._soundButton = iconButton('audio-volume-high-symbolic', 'di-timer-round di-timer-sound', () => {
+            this._sound = !this._sound;
+            this._syncTimer();
+        }, 'Sound when the timer ends');
+        this._pauseButton = iconButton('media-playback-pause-symbolic', 'di-timer-round di-timer-pause',
+            () => this._tickId ? this._pause() : this._start(), 'Pause');
+        this._stopButton = iconButton('window-close-symbolic', 'di-timer-round', () => this._reset(), 'Stop');
+        for (const button of [this._startButton, this._soundButton, this._pauseButton, this._stopButton])
+            row.add_child(button);
+        for (const button of [this._soundButton, this._pauseButton, this._stopButton])
+            button.y_align = Clutter.ActorAlign.CENTER;
+
+        const clock = new St.BoxLayout({style_class: 'di-timer-clock', y_align: Clutter.ActorAlign.CENTER});
+        clock.layout_manager.orientation = Clutter.Orientation.VERTICAL;
+        this._time = new St.Label({style_class: 'di-timer-time', x_align: Clutter.ActorAlign.END});
+        this._modeLabel = new St.Label({style_class: 'di-timer-mode-label', x_align: Clutter.ActorAlign.END});
         clock.add_child(this._time);
-        clock.add_child(this._more);
-        box.add_child(clock);
-
-        const actions = new St.BoxLayout({style_class: 'di-timer-actions', x_align: Clutter.ActorAlign.CENTER});
-        this._startButton = new St.Button({style_class: 'di-timer-start'});
-        this._startButton.connect('clicked', () => this._tickId ? this._pause() : this._start());
-        this._resetButton = iconButton('view-refresh-symbolic', 'di-timer-reset', () => this._reset(), 'Reset');
-        actions.add_child(this._startButton);
-        actions.add_child(this._resetButton);
-        box.add_child(actions);
+        clock.add_child(this._modeLabel);
+        row.add_child(clock);
+        box.add_child(row);
         return box;
     }
 
@@ -95,11 +208,9 @@ class FocusView extends St.BoxLayout {
         this._syncTimer();
     }
 
-    // ±5 minutes for focus, ±1 for a break
-    _adjust(direction) {
+    _setMinutes(minutes) {
         const [, key, min, max] = MODES[this._mode];
-        const step = this._mode === 'focus' ? 5 : 1;
-        this._settings.set_int(key, Math.max(min, Math.min(max, this._minutes() + direction * step)));
+        this._settings.set_int(key, Math.max(min, Math.min(max, minutes)));
         this._remaining = this._minutes() * 60;
         this._syncTimer();
     }
@@ -136,7 +247,8 @@ class FocusView extends St.BoxLayout {
         this._tickId = 0;
         const finished = this._mode;
         this._setMode(finished === 'focus' ? 'break' : 'focus');
-        global.display.get_sound_player().play_from_theme('complete', 'Timer finished', null);
+        if (this._sound)
+            global.display.get_sound_player().play_from_theme('complete', 'Timer finished', null);
         this._island.toast('alarm-symbolic', finished === 'focus' ? 'Focus done · time for a break' : 'Break over · back to focus',
             {color: ORANGE, duration: 4000});
         return GLib.SOURCE_REMOVE;
@@ -144,17 +256,23 @@ class FocusView extends St.BoxLayout {
 
     _syncTimer() {
         const running = !!this._tickId;
+        const full = this._minutes() * 60;
+        const active = running || this._remaining < full;
         this._time.text = mmss(this._remaining);
-        this._startButton.label = running ? 'Pause' : this._remaining < this._minutes() * 60 ? 'Resume' : 'Start timer';
-        this._less.visible = this._more.visible = !running && this._remaining === this._minutes() * 60;
-        for (const [key, button] of Object.entries(this._modeButtons)) {
-            if (key === this._mode)
-                button.add_style_pseudo_class('checked');
-            else
-                button.remove_style_pseudo_class('checked');
-        }
-        // Live countdown on the notch while it runs
-        this._island.setIndicator('focus', running ? {icon: 'alarm-symbolic', text: mmss(this._remaining), color: ORANGE} : null);
+        this._setup.visible = this._startButton.visible = this._soundButton.visible = !active;
+        this._pauseButton.visible = this._stopButton.visible = this._modeLabel.visible = active;
+        this._pauseButton.child.icon_name = running ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic';
+        this._pauseButton.accessible_name = running ? 'Pause' : 'Resume';
+        this._soundButton.child.icon_name = this._sound ? 'audio-volume-high-symbolic' : 'audio-volume-muted-symbolic';
+        setChecked(this._soundButton, this._sound);
+        setChecked(this._time, active);
+        this._modeLabel.text = MODES[this._mode][0];
+        this._ruler.setValue(this._minutes());
+        for (const [key, button] of Object.entries(this._modeButtons))
+            setChecked(button, key === this._mode);
+        // Live countdown with a progress ring on the notch while it runs
+        this._island.setIndicator('focus', running
+            ? {progress: 1 - this._remaining / full, text: mmss(this._remaining), color: ORANGE} : null);
     }
 
     // ---- to-dos, stored as "0|text" / "1|text" (done) in the todos setting

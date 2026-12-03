@@ -17,6 +17,7 @@
 .di-chip:hover { background-color: rgba(255,255,255,0.12); }
 .di-chip-box { spacing: 5px; }
 .di-chip-icon { icon-size: 18px; color: #fff; }
+.di-chip-ring { width: 16px; height: 16px; }
 .di-chip-label { color: #fff; font-weight: bold; font-size: 10pt; font-feature-settings: "tnum"; }
 .di-toast { spacing: 12px; padding: 0 4px 0 6px; min-height: 26px; }
 .di-toast-icon { icon-size: 22px; color: #fff; }
@@ -31,7 +32,7 @@
 .di-nook-tab:checked { background-color: rgba(255,255,255,0.16); color: #fff; }
 .di-nook-tab-box { spacing: 6px; font-size: 9pt; font-weight: bold; }
 .di-nook-tab-icon { icon-size: 14px; }
-.di-music { spacing: 12px; width: 340px; padding: 4px 4px 0 4px; }
+.di-music { spacing: 12px; min-width: 340px; padding: 2px 0 0 0; }
 .di-music-top { spacing: 12px; }
 .di-music-art { background-size: cover; background-color: #1c1c1e; border-radius: 12px; }
 .di-music-badge { icon-size: 16px; margin: -4px; padding: 3px; border-radius: 7px; background-color: #1c1c1e; }
@@ -63,22 +64,25 @@
 .di-month-today { background-color: #ff453a; }
 .di-month-dot { width: 3px; height: 3px; border-radius: 2px; background-color: #8e8e93; }
 .di-focus { spacing: 26px; padding: 2px 6px 0 6px; }
-.di-timer { spacing: 8px; width: 200px; }
+.di-timer { spacing: 8px; width: 236px; }
+.di-timer-setup { spacing: 6px; }
 .di-timer-modes { spacing: 6px; }
 .di-timer-mode { padding: 4px 14px; border-radius: 999px; color: #8e8e93; font-weight: bold; font-size: 9pt; background-color: rgba(255,255,255,0.08); }
 .di-timer-mode:hover { color: #fff; }
 .di-timer-mode:checked { color: #ff9f0a; background-color: rgba(255,159,10,0.2); }
-.di-timer-clock { spacing: 10px; }
-.di-timer-time { color: #ff9f0a; font-size: 26pt; font-weight: bold; font-feature-settings: "tnum"; min-width: 110px; text-align: center; }
-.di-timer-adjust { padding: 6px; border-radius: 999px; color: #a1a1a6; background-color: rgba(255,255,255,0.08); }
-.di-timer-adjust:hover { color: #fff; background-color: rgba(255,255,255,0.16); }
-.di-timer-adjust StIcon { icon-size: 12px; }
-.di-timer-actions { spacing: 8px; }
-.di-timer-start { padding: 6px 18px; border-radius: 999px; color: #ff9f0a; font-weight: bold; font-size: 10pt; background-color: rgba(255,159,10,0.22); }
+.di-timer-ruler { height: 34px; }
+.di-timer-row { spacing: 8px; }
+.di-timer-clock { padding-left: 4px; }
+.di-timer-time { color: #ff9f0a; font-size: 18pt; font-weight: bold; font-feature-settings: "tnum"; }
+.di-timer-time:checked { font-size: 30pt; }
+.di-timer-mode-label { color: #ff9f0a; font-size: 8pt; }
+.di-timer-start { padding: 7px 16px; border-radius: 999px; color: #ff9f0a; font-weight: bold; font-size: 10pt; background-color: rgba(255,159,10,0.22); }
 .di-timer-start:hover { background-color: rgba(255,159,10,0.32); }
-.di-timer-reset { padding: 7px; border-radius: 999px; color: #a1a1a6; background-color: rgba(255,255,255,0.08); }
-.di-timer-reset:hover { color: #fff; }
-.di-timer-reset StIcon { icon-size: 14px; }
+.di-timer-round { width: 32px; height: 32px; border-radius: 16px; color: #e5e5ea; background-color: rgba(255,255,255,0.1); }
+.di-timer-round:hover { background-color: rgba(255,255,255,0.18); }
+.di-timer-round StIcon { icon-size: 13px; }
+.di-timer-sound:checked, .di-timer-pause { color: #ff9f0a; background-color: rgba(255,159,10,0.22); }
+.di-timer-sound:checked:hover, .di-timer-pause:hover { background-color: rgba(255,159,10,0.32); }
 .di-todos { spacing: 6px; width: 230px; padding-left: 20px; border-left: 1px solid rgba(255,255,255,0.1); }
 .di-todos-header { font-size: 8.5pt; font-weight: bold; }
 .di-todos-title { color: #8e8e93; }
@@ -97,6 +101,34 @@
 .di-todos-add { padding: 4px 12px; border-radius: 999px; color: #ff9f0a; font-size: 8.5pt; font-weight: bold; background-color: rgba(255,159,10,0.16); }
 .di-todos-add:hover { background-color: rgba(255,159,10,0.28); }
 .di-todos-entry { font-size: 9.5pt; padding: 4px 10px; border-radius: 8px; color: #fff; background-color: rgba(255,255,255,0.1); caret-color: #ff9f0a; selection-background-color: #ff9f0a; }
+.di-alerts { spacing: 8px; width: 460px; padding: 2px 6px 0 6px; }
+.di-alerts-header { font-size: 8.5pt; font-weight: bold; }
+.di-alerts-title { color: #8e8e93; }
+.di-alerts-clear { color: #8e8e93; padding: 1px 8px; border-radius: 999px; }
+.di-alerts-clear:hover { color: #fff; background-color: rgba(255,255,255,0.12); }
+.di-alerts-list { spacing: 4px; }
+.di-alerts-empty { color: #636366; font-size: 9pt; padding: 6px 0; }
+.di-alerts-more { color: #8e8e93; font-size: 8.5pt; }
+.di-alert { padding: 6px 8px; border-radius: 12px; background-color: rgba(255,255,255,0.06); }
+.di-alert:hover { background-color: rgba(255,255,255,0.11); }
+.di-alert-box { spacing: 10px; }
+.di-alert-icon { icon-size: 24px; }
+.di-alert-top { spacing: 8px; }
+.di-alert-title { color: #fff; font-weight: bold; font-size: 9.5pt; }
+.di-alert-time { color: #8e8e93; font-size: 8pt; }
+.di-alert-body { color: #a1a1a6; font-size: 9pt; }
+.di-alert-close { padding: 4px; border-radius: 999px; color: #8e8e93; }
+.di-alert-close:hover { color: #fff; background-color: rgba(255,255,255,0.12); }
+.di-alert-close StIcon { icon-size: 12px; }
+.di-tray { spacing: 8px; width: 520px; padding: 2px 6px 0 6px; }
+.di-tray-header { font-size: 8.5pt; font-weight: bold; }
+.di-tray-title { color: #8e8e93; }
+.di-tray-clear { color: #8e8e93; padding: 1px 8px; border-radius: 999px; }
+.di-tray-clear:hover { color: #fff; background-color: rgba(255,255,255,0.12); }
+.di-tray-tiles { spacing: 6px; min-height: 92px; }
+.di-tray-empty { spacing: 6px; padding: 18px; border-radius: 14px; border: 1.5px dashed rgba(255,255,255,0.25); color: #8e8e93; font-size: 9pt; }
+.di-tray-empty-icon { icon-size: 22px; color: #fff; }
+.di-tray-more { color: #8e8e93; font-weight: bold; padding: 0 6px; }
 .di-agents { spacing: 8px; width: 520px; padding: 2px 6px 0 6px; }
 .di-agents-header { font-size: 8.5pt; font-weight: bold; }
 .di-agents-title { color: #d97757; }
@@ -112,15 +144,6 @@
 .di-agent-deny:hover { background-color: rgba(255,255,255,0.2); }
 .di-agent-allow { color: #000; background-color: #30d158; }
 .di-agent-allow:hover { background-color: #4ade80; }
-.di-tray { spacing: 8px; width: 520px; padding: 2px 6px 0 6px; }
-.di-tray-header { font-size: 8.5pt; font-weight: bold; }
-.di-tray-title { color: #8e8e93; }
-.di-tray-clear { color: #8e8e93; padding: 1px 8px; border-radius: 999px; }
-.di-tray-clear:hover { color: #fff; background-color: rgba(255,255,255,0.12); }
-.di-tray-tiles { spacing: 6px; min-height: 92px; }
-.di-tray-empty { spacing: 6px; padding: 18px; border-radius: 14px; border: 1.5px dashed rgba(255,255,255,0.25); color: #8e8e93; font-size: 9pt; }
-.di-tray-empty-icon { icon-size: 22px; color: #fff; }
-.di-tray-more { color: #8e8e93; font-weight: bold; padding: 0 6px; }
 .di-tile { width: 78px; spacing: 2px; }
 .di-tile-open { padding: 6px 4px; border-radius: 12px; }
 .di-tile-open:hover { background-color: rgba(255,255,255,0.1); }

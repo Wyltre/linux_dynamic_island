@@ -22,10 +22,11 @@ function iconButton(iconName, label, callback) {
 // "Send to notch" Nautilus script; a tile opens the file, shows it in its folder, copies it or drops it.
 export const TrayView = GObject.registerClass(
 class TrayView extends St.BoxLayout {
-    _init(settings, onAdded) {
+    _init(settings, enabled, onAdded) {
         super._init({style_class: 'di-tray'});
         this.layout_manager.orientation = Clutter.Orientation.VERTICAL;
         this._settings = settings;
+        this._enabled = enabled;
         this._onAdded = onAdded;
         const header = new St.BoxLayout({style_class: 'di-tray-header'});
         header.add_child(new St.Label({text: 'Files tray', style_class: 'di-tray-title', x_expand: true}));
@@ -49,7 +50,8 @@ class TrayView extends St.BoxLayout {
     // ---- D-Bus: only local files, newest first, no duplicates
     Add(uris) {
         const added = uris.filter(uri => typeof uri === 'string' && uri.startsWith('file://'));
-        if (!added.length)
+        // Tray turned off in the settings: the files are not taken
+        if (!added.length || !this._enabled())
             return;
         const kept = this._settings.get_strv('tray').filter(uri => !added.includes(uri));
         this._settings.set_strv('tray', [...added, ...kept].slice(0, MAX_FILES));

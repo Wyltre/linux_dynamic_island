@@ -25,6 +25,16 @@ const STYLES = [['black', 'Black'], ['glass', 'Glass']];
 
 const EXPAND_ON = [['hover', 'Hover'], ['click', 'Click'], ['both', 'Hover or click']];
 
+const NOTCH_MODES = [['full', 'Full (tabs: music, calendar, focus…)'], ['basic', 'Basic (music only, like before)']];
+
+const NOOK_TABS = [
+    ['nook-calendar', 'Calendar', 'Week events and the month'],
+    ['nook-focus', 'Focus', 'Pomodoro timer and to-dos'],
+    ['nook-notifications', 'Notifications', 'Clicking the clock opens them instead of the calendar menu'],
+    ['nook-tray', 'Files tray', 'Drop files on the notch to keep them for later'],
+    ['nook-claude', 'Claude Code', 'Approve or deny requests from the notch'],
+];
+
 const FEATURES = [
     ['show-volume', 'Volume and brightness'],
     ['show-battery', 'Charger'],
@@ -153,6 +163,20 @@ export default class DynamicIslandPrefs extends ExtensionPreferences {
         color.add_suffix(colorButton);
         visualizer.add(color);
         page.add(visualizer);
+
+        const notch = new Adw.PreferencesGroup({title: 'Notch', description: 'With the location set to around the clock'});
+        const mode = this._choiceRow(settings, 'notch-mode', 'Mode', NOTCH_MODES);
+        notch.add(mode);
+        for (const [key, title, subtitle] of NOOK_TABS) {
+            const row = new Adw.SwitchRow({title, subtitle});
+            settings.bind(key, row, 'active', Gio.SettingsBindFlags.DEFAULT);
+            // Tabs only exist in full mode
+            const sync = () => (row.sensitive = settings.get_string('notch-mode') === 'full');
+            settings.connect('changed::notch-mode', sync);
+            sync();
+            notch.add(row);
+        }
+        page.add(notch);
 
         const features = new Adw.PreferencesGroup({title: 'Show in island'});
         for (const [key, title] of FEATURES) {

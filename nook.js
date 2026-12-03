@@ -3,16 +3,22 @@ import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
-import {AgentsView, BUS_NAME} from './nook/agents.js';
+import {AgentsView, BOT_ICON, BUS_NAME} from './nook/agents.js';
 import {CalendarView} from './nook/calendar.js';
-import {DropHelper} from './nook/drop.js';
 import {FocusView} from './nook/focus.js';
 import {MusicView} from './nook/music.js';
+import {NotificationsView} from './nook/notifications.js';
 import {TrayView} from './nook/tray.js';
+import {DropHelper} from './nook/drop.js';
+
+const TAB_KEYS = {
+    calendar: 'nook-calendar', focus: 'nook-focus', alerts: 'nook-notifications', tray: 'nook-tray', agents: 'nook-claude',
+};
 
 // The expanded notch: one view at a time, picked from the tab pill under it.
-// onSwitch(key) lets the island spring to the new view's size; openView(key) opens the nook by itself
-// (a Claude request, files sent to the tray) and returns false when there's no notch to open.
+// onSwitch(key) lets the island spring to the new view's size; openView(key) opens the nook on a view
+// by itself and returns false when there's no notch or that tab is off. Music is always there,
+// the other tabs can be turned off in the settings.
 export const Nook = GObject.registerClass(
 class Nook extends St.BoxLayout {
     _init(island, onSwitch, openView) {
@@ -26,12 +32,13 @@ class Nook extends St.BoxLayout {
         this.music = new MusicView(island);
         this.calendar = new CalendarView();
         this.focus = new FocusView(island, island._settings);
-        this.tray = new TrayView(island._settings, count => {
+        this.alerts = new NotificationsView();
+        this.tray = new TrayView(island._settings, () => island._nookHas('tray'), count => {
             if (!openView('tray'))
                 island.toast('folder-download-symbolic', count === 1 ? 'Added to the tray' : `${count} files added to the tray`);
         });
-        this.agents = new AgentsView(island, () => openView('agents'));
         this.drop = new DropHelper(island, openView);
+        this.agents = new AgentsView(island);
         // Claude Code hooks and the Nautilus script reach the views through this name
         this._ownerId = Gio.bus_own_name_on_connection(Gio.DBus.session, BUS_NAME, Gio.BusNameOwnerFlags.NONE, null, null);
         this.connect('destroy', () => {
@@ -43,13 +50,14 @@ class Nook extends St.BoxLayout {
             ['music', 'Music', 'media-playback-start-symbolic', this.music],
             ['calendar', 'Calendar', 'x-office-calendar-symbolic', this.calendar],
             ['focus', 'Focus', 'alarm-symbolic', this.focus],
+            ['alerts', 'Notifications', 'preferences-system-notifications-symbolic', this.alerts],
             ['tray', 'Tray', 'folder-download-symbolic', this.tray],
-            ['agents', 'Claude', 'utilities-terminal-symbolic', this.agents],
+            ['agents', 'Claude', BOT_ICON, this.agents],
         ]) {
             view.visible = false;
             this._stack.add_child(view);
             const box = new St.BoxLayout({style_class: 'di-nook-tab-box'});
-            box.add_child(new St.Icon({icon_name: iconName, style_class: 'di-nook-tab-icon'}));
+            box.add_child(new St.Icon({gicon: typeof iconName === 'string' ? Gio.ThemedIcon.new(iconName) : iconName, style_class: 'di-nook-tab-icon'}));
             const text = new St.Label({text: label, visible: false, y_align: Clutter.ActorAlign.CENTER});
             box.add_child(text);
             const button = new St.Button({style_class: 'di-nook-tab', accessible_name: label, child: box});
@@ -58,10 +66,26 @@ class Nook extends St.BoxLayout {
             this._views.set(key, {view, button, text});
         }
         this.current = null;
+        this._settings = island._settings;
+        this._settings.connectObject(...Object.values(TAB_KEYS).flatMap(key => [`changed::${key}`, () => this._syncTabs()]), this);
+        this.connect('destroy', () => this._settings.disconnectObject(this));
+        this._syncTabs();
+    }
+
+    has(key) {
+        return !TAB_KEYS[key] || this._settings.get_boolean(TAB_KEYS[key]);
+    }
+
+    _syncTabs() {
+        for (const [key, {button}] of this._views)
+            button.visible = this.has(key);
+        // The open tab was just turned off
+        if (this.current && !this.has(this.current) && this.visible)
+            this.show('music');
     }
 
     get tabCount() {
-        return this._views.size;
+        return [...this._views.keys()].filter(key => this.has(key)).length;
     }
 
     show(key) {
@@ -88,8 +112,10 @@ class Nook extends St.BoxLayout {
         this.focus.onClosed();
     }
 
-    // Last used view for this session, else music when something plays
+    // A waiting Claude request first, else the last used view, else music when something plays
     open(hasMusic) {
-        this.show(this.current ?? (hasMusic ? 'music' : 'calendar'));
+        const fallback = hasMusic || !this.has('calendar') ? 'music' : 'calendar';
+        this.show(this.agents.pending && this.has('agents') ? 'agents'
+            : this.current && this.has(this.current) ? this.current : fallback);
     }
 });

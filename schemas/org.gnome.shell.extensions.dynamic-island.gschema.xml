@@ -101,6 +101,31 @@
       <default>[]</default>
       <summary>Files kept in the tray, as file:// URIs</summary>
     </key>
+    <key name="notch-mode" type="s">
+      <choices><choice value="full"/><choice value="basic"/></choices>
+      <default>'full'</default>
+      <summary>Notch mode: full opens into tabs, basic is the plain music island</summary>
+    </key>
+    <key name="nook-calendar" type="b">
+      <default>true</default>
+      <summary>Calendar tab in the notch</summary>
+    </key>
+    <key name="nook-focus" type="b">
+      <default>true</default>
+      <summary>Focus tab (Pomodoro and to-dos) in the notch</summary>
+    </key>
+    <key name="nook-notifications" type="b">
+      <default>true</default>
+      <summary>Notifications tab in the notch; clicking the clock opens it instead of the calendar menu</summary>
+    </key>
+    <key name="nook-tray" type="b">
+      <default>false</default>
+      <summary>Files tray tab in the notch, with drag and drop onto the notch</summary>
+    </key>
+    <key name="nook-claude" type="b">
+      <default>true</default>
+      <summary>Claude Code approvals in the notch</summary>
+    </key>
     <key name="show-volume" type="b">
       <default>true</default>
       <summary>Show volume and brightness changes (replaces GNOME pop-up)</summary>

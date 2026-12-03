@@ -15,6 +15,7 @@ const IFACE = `<node><interface name="${BUS_NAME}.Agents">
 const ASK_TIMEOUT_S = 9 * 60;
 const MAX_CARDS = 3;
 const CLAUDE = '#d97757';
+export const BOT_ICON = new Gio.FileIcon({file: Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().get_child('icons/claude-bot.svg')});
 
 const project = cwd => GLib.path_get_basename(cwd || '') || 'Claude Code';
 
@@ -28,11 +29,10 @@ function describe(tool, input = {}) {
 // Ask() is held until the user picks Allow or Deny, the hook goes away, or the timeout hits.
 export const AgentsView = GObject.registerClass(
 class AgentsView extends St.BoxLayout {
-    _init(island, onRequest) {
+    _init(island) {
         super._init({style_class: 'di-agents'});
         this.layout_manager.orientation = Clutter.Orientation.VERTICAL;
         this._island = island;
-        this._onRequest = onRequest;
         this._requests = [];
         this._nextId = 1;
 
@@ -84,8 +84,9 @@ class AgentsView extends St.BoxLayout {
             Gio.BusNameWatcherFlags.NONE, null, () => this._finish(request, null));
         this._requests.push(request);
         this._rebuild();
-        // Only the notch can show the request; elsewhere Claude asks in the terminal right away
-        if (!this._onRequest())
+        // Only the notch can show the request; elsewhere Claude asks in the terminal right away.
+        // On the notch the bot shows up next to it, and opening the notch goes to the request.
+        if (!this._island._nookHas('agents'))
             this._finish(request, 'ask');
     }
 
@@ -95,7 +96,7 @@ class AgentsView extends St.BoxLayout {
             data = JSON.parse(raw);
         } catch {}
         const message = String(data.message ?? 'Claude Code needs you').slice(0, 120);
-        this._island.toast('utilities-terminal-symbolic', `${project(data.cwd)} · ${message}`, {color: CLAUDE, duration: 4000});
+        this._island.toast(BOT_ICON, `${project(data.cwd)} · ${message}`, {color: CLAUDE, duration: 4000});
     }
 
     // decision null: the caller is gone, nothing to answer
@@ -124,7 +125,7 @@ class AgentsView extends St.BoxLayout {
         this._list.destroy_all_children();
         const count = this._requests.length;
         this._count.text = count ? `${count} waiting` : '';
-        this._island.setIndicator('claude', count ? {icon: 'utilities-terminal-symbolic', text: String(count), color: CLAUDE} : null);
+        this._island.setIndicator('claude', count ? {icon: BOT_ICON, text: String(count), color: CLAUDE, onClick: () => this._island._openNook('agents')} : null);
         if (!count) {
             this._list.add_child(new St.Label({style_class: 'di-agents-empty', text: 'Nothing to approve. Requests from Claude Code show up here.'}));
             return;

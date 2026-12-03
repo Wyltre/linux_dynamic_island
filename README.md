@@ -19,14 +19,19 @@ Supports GNOME Shell 46–51, tested on each with `tests/shell/run.sh` (needs Do
 ## The notch
 
 With the position set to *around the clock*, the island is a notch that is always there. Hover the clock and it
-opens into tabs, switched from the pill at the bottom:
+opens into tabs, switched from the pill at the bottom. In the settings each tab except Music can be turned off,
+and the *Basic* mode keeps the notch a plain music island, as before 3.7:
 
 - **Music**: cover, title, visualizer, shuffle / previous / play / next / open the player.
 - **Calendar**: the coming week's events (from GNOME Calendar and Online Accounts) and the month.
-- **Focus**: a Pomodoro timer (its countdown stays on the notch while it runs) and a to-do list.
-- **Tray**: files kept for later. Drag a file from any app onto the notch, or in Files right-click › Scripts ›
-  *Send to notch*. To get the script: `ln -s ~/.local/share/gnome-shell/extensions/dynamic-island@bjagetic/nautilus/"Send to notch" ~/.local/share/nautilus/scripts/`
-- **Claude**: approve or deny Claude Code permission requests. Add to `~/.claude/settings.json`
+- **Focus**: a Pomodoro timer and a to-do list. Drag or scroll the minute ruler to set the length; while it runs
+  the notch shows a progress ring and the countdown.
+- **Notifications**: the shell's notifications. Clicking the clock opens this tab instead of GNOME's
+  calendar menu (the Calendar tab has the month and events).
+- **Tray** (off by default): files kept for later. Drag a file from any app onto the notch, or in Files right-click ›
+  Scripts › *Send to notch*. To get the script: `ln -s ~/.local/share/gnome-shell/extensions/dynamic-island@bjagetic/nautilus/"Send to notch" ~/.local/share/nautilus/scripts/`
+- **Claude**: approve or deny Claude Code permission requests. A waiting request puts a bot icon with the count
+  next to the notch; hover or click it to answer. Add to `~/.claude/settings.json`
   (Notification and Stop are optional, they show when Claude waits or is done):
 
 ```json

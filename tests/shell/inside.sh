@@ -120,6 +120,9 @@ gsettings --schemadir "$E/schemas" set org.gnome.shell.extensions.dynamic-island
 ev "$ISLAND._setExpanded(true)" > /dev/null; sleep 0.8
 check 'nook opens in the notch' "$ISLAND._nook.visible" true
 check 'nook has its tabs' "$ISLAND._nook.tabCount" 5
+check 'tray is off by default' "$ISLAND._nook._views.get('tray').button.visible" false
+gsettings --schemadir "$E/schemas" set org.gnome.shell.extensions.dynamic-island nook-tray true; sleep 0.3
+check 'tray tab can be turned on' "$ISLAND._nook.tabCount" 6
 check 'music view first while playing' "$ISLAND._nook.current" '"music"'
 check 'nook shows the track' "$ISLAND._nook.music._title.text" '"Set"'
 ev "$ISLAND._nook._views.get('calendar').button.emit('clicked', 1)" > /dev/null; sleep 0.8
@@ -133,13 +136,31 @@ check 'to-do is saved' "$FOCUS._todos()[0].text" '"Ship 3.7"'
 check 'grab is released' "$FOCUS.editing" false
 ev "$FOCUS._list.get_child_at_index(0).get_child_at_index(0).emit('clicked', 1)" > /dev/null; sleep 0.3
 check 'to-do can be checked' "$FOCUS._todos()[0].done" true
+ev "$FOCUS._setMinutes(200)" > /dev/null; sleep 0.2
+check 'ruler clamps the length' "$FOCUS._minutes() === 90 && $FOCUS._ruler._value === 90" true
+ev "$FOCUS._setMinutes(25)" > /dev/null; sleep 0.2
+check 'idle shows the ruler' "$FOCUS._setup.visible && !$FOCUS._pauseButton.visible" true
 ev "$FOCUS._start()" > /dev/null; sleep 1.5
 check 'timer runs' "$FOCUS.running && $FOCUS._remaining < 1500" true
 check 'countdown chip on the notch' "$ISLAND._indicators.has('focus')" true
+check 'chip shows a progress ring' "$ISLAND._indicators.get('focus').child.get_child_at_index(0).visible" true
+check 'running hides the ruler' "!$FOCUS._setup.visible && $FOCUS._pauseButton.visible" true
 ev "$FOCUS._endAt = imports.gi.GLib.get_monotonic_time()" > /dev/null; sleep 1
 check 'timer finishes into a break' "!$FOCUS.running && $FOCUS._mode === 'break'" true
 check 'chip goes away' "$ISLAND._indicators.has('focus')" false
 ev "$ISLAND._setExpanded(false)" > /dev/null; sleep 0.8
+gdbus call --session -d org.freedesktop.Notifications -o /org/freedesktop/Notifications -m org.freedesktop.Notifications.Notify Mail 0 mail-unread-symbolic 'Hello there' 'First line of the mail' '[]' '{}' 5000 > /dev/null; sleep 1
+ev "Main.panel.toggleCalendar()" > /dev/null; sleep 0.8
+check 'clock opens our notifications' "$ISLAND._expanded && $ISLAND._nook.current === 'alerts' && !Main.panel.statusArea.dateMenu.menu.isOpen" true
+check 'notification is listed' "$ISLAND._nook.alerts._list.get_child_at_index(0).child.get_child_at_index(1).get_child_at_index(0).get_child_at_index(0).text" '"Hello there"'
+ev "$ISLAND._nook.alerts._clear.emit('clicked', 1)" > /dev/null; sleep 0.5
+check 'clear dismisses them' "$ISLAND._nook.alerts.count" 0
+ev "$ISLAND._setExpanded(false)" > /dev/null; sleep 0.8
+gsettings --schemadir "$E/schemas" set org.gnome.shell.extensions.dynamic-island nook-notifications false; sleep 0.3
+ev "Main.panel.toggleCalendar()" > /dev/null; sleep 0.8
+check 'with the tab off the clock opens its menu' "Main.panel.statusArea.dateMenu.menu.isOpen && !$ISLAND._expanded" true
+ev "Main.panel.statusArea.dateMenu.menu.close()" > /dev/null; sleep 0.5
+gsettings --schemadir "$E/schemas" reset org.gnome.shell.extensions.dynamic-island nook-notifications
 echo '- tray'
 touch /tmp/notes.txt /tmp/gone.txt
 NAUTILUS_SCRIPT_SELECTED_URIS=$'file:///tmp/art.png\nfile:///tmp/notes.txt\nfile:///tmp/gone.txt\n' "$E/nautilus/Send to notch"
@@ -163,7 +184,9 @@ HOOK="gjs -m $E/claude/notch-hook.js"
 REQ='{"hook_event_name":"PermissionRequest","cwd":"/home/u/shop","tool_name":"Bash","tool_input":{"command":"npm test"}}'
 echo "$REQ" | $HOOK > /tmp/hook-allow.out 2>/dev/null &
 sleep 1.5
-check 'claude request opens the nook' "$ISLAND._expanded && $ISLAND._nook.current === 'agents'" true
+check 'claude request shows the bot on the notch' "!$ISLAND._expanded && $ISLAND._indicators.has('claude') && $ISLAND._indicatorBox.visible" true
+ev "$ISLAND._indicators.get('claude').emit('clicked', 1)" > /dev/null; sleep 0.8
+check 'the bot opens the request' "$ISLAND._expanded && $ISLAND._nook.current === 'agents'" true
 check 'request card shows the command' "$ISLAND._nook.agents._list.get_child_at_index(0).get_child_at_index(0).get_child_at_index(1).text" '"npm test"'
 check 'nook stays open while it waits' "$ISLAND._nook.busy" true
 ev "$ISLAND._nook.agents._list.get_child_at_index(0).get_child_at_index(2).emit('clicked', 1)" > /dev/null; sleep 1
@@ -177,6 +200,11 @@ HP=$!; sleep 1.5; kill $HP; sleep 1
 check 'card goes when the hook is gone' "$ISLAND._nook.agents.pending" 0
 ev "$ISLAND._setExpanded(false)" > /dev/null; sleep 0.8
 check 'nook closes' "$ISLAND._nook.visible" false
+gsettings --schemadir "$E/schemas" set org.gnome.shell.extensions.dynamic-island notch-mode basic; sleep 0.5
+ev "$ISLAND._setExpanded(true)" > /dev/null; sleep 0.8
+check 'basic mode has no tabs' "!$ISLAND._nook.visible && $ISLAND._controls.visible" true
+ev "$ISLAND._setExpanded(false)" > /dev/null; sleep 0.8
+gsettings --schemadir "$E/schemas" reset org.gnome.shell.extensions.dynamic-island notch-mode; sleep 0.5
 check 'notch stays shown' "$SHOWN" true
 
 echo '- click'
@@ -239,6 +267,7 @@ check 'music back after cycles' "$BUS" '"org.mpris.MediaPlayer2.music"'
 PANEL_CHILDREN="Main.panel._centerBox.get_children().length"
 WITH=$(ev "$PANEL_CHILDREN")
 gnome-extensions disable $U; sleep 1
+check 'clock menu restored' "Object.hasOwn(Main.panel.statusArea.dateMenu.menu, 'open')" false
 check 'shell OSD restored' "Object.hasOwn($OSD, 'show') || Object.hasOwn($OSD, 'showAll')" false
 check 'nothing left in the panel' "$PANEL_CHILDREN" $((WITH - 1))
 gnome-extensions enable $U; sleep 2

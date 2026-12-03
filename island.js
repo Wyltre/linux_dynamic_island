@@ -98,6 +98,22 @@ function roundedRect(cr, x, y, w, h) {
     cr.closePath();
 }
 
+function drawRing(area, progress, color) {
+    const cr = area.get_context();
+    const [width, height] = area.get_surface_size();
+    const radius = Math.min(width, height) / 2 - 1.5;
+    // #rrggbb only; Clutter.Color is gone since GNOME 47
+    const [r, g, b] = [1, 3, 5].map(i => parseInt((color ?? '#ffffff').slice(i, i + 2), 16) / 255);
+    cr.setLineWidth(2.5);
+    cr.setSourceRGBA(r, g, b, 0.25);
+    cr.arc(width / 2, height / 2, radius, 0, 2 * Math.PI);
+    cr.stroke();
+    cr.setSourceRGBA(r, g, b, 1);
+    cr.arc(width / 2, height / 2, radius, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.max(0.001, progress));
+    cr.stroke();
+    cr.$dispose();
+}
+
 const toGicon = icon => typeof icon === 'string' ? new Gio.ThemedIcon({name: icon}) : icon;
 
 export const Island = GObject.registerClass(
@@ -237,6 +253,10 @@ class Island extends St.BoxLayout {
             'changed::art-spin', () => this._syncSpin(),
             'changed::text-width', () => this._refresh(),
             'changed::notch-style', () => this._syncStyle(),
+            'changed::notch-mode', () => {
+                this._setExpanded(false);
+                this._refresh();
+            },
             'changed::accent-color', () => {
                 this._accent = accentGradient(settings.get_string('accent-color'));
                 this._eq.queue_repaint();
@@ -261,6 +281,7 @@ class Island extends St.BoxLayout {
         Main.panel.statusArea.dateMenu?.container.disconnectObject(this);
         Main.panel.statusArea.dateMenu?.disconnectObject(this);
         Main.panel.statusArea.dateMenu?.menu.disconnectObject(this);
+        this._restoreClock?.();
     }
 
     // The slot is our parent: destroying it from the destroy handler makes Clutter destroy us twice and abort the shell
@@ -280,12 +301,22 @@ class Island extends St.BoxLayout {
 
     // The nook opens in the notch even with nothing playing
     get _nookOpen() {
-        return this._isNotch() && this._expanded && !this._toastActive;
+        return this._hasNook() && this._expanded && !this._toastActive;
     }
 
-    // Opens the nook on a view by itself (a Claude request, files for the tray); false when there's no notch
+    // Full notch mode: tabs under the notch. Basic is the plain island around the clock, music only.
+    _hasNook() {
+        return this._isNotch() && this._settings.get_string('notch-mode') === 'full';
+    }
+
+    _nookHas(key) {
+        return this._hasNook() && this._nook.has(key);
+    }
+
+    // Opens the nook on a view by itself (clock click, Claude chip, files for the tray);
+    // false when there's no nook or that tab is off
     _openNook(key) {
-        if (!this._isNotch())
+        if (!this._nookHas(key))
             return false;
         if (this._expanded) {
             this._morph(() => this._nook.show(key));
@@ -362,6 +393,7 @@ class Island extends St.BoxLayout {
         Main.panel.statusArea.dateMenu?.container.disconnectObject(this);
         Main.panel.statusArea.dateMenu?.disconnectObject(this);
         Main.panel.statusArea.dateMenu?.menu.disconnectObject(this);
+        this._restoreClock?.();
         if (this._slot) {
             this._slot.remove_child(this);
             this._slot.destroy();
@@ -387,6 +419,15 @@ class Island extends St.BoxLayout {
                 const dateMenu = Main.panel.statusArea.dateMenu;
                 dateMenu.connectObject('notify::hover', () => this._onHover(), this);
                 dateMenu.menu.connectObject('open-state-changed', () => this._onHover(), this);
+                // A click on the clock (or Super+V) opens our notifications instead of the shell's menu,
+                // unless that tab is off
+                const menu = dateMenu.menu;
+                const open = menu.open;
+                menu.open = (...args) => this._openNook('alerts') || open.apply(menu, args);
+                this._restoreClock = () => {
+                    delete menu.open;
+                    this._restoreClock = null;
+                };
                 sync();
             }
         } else {
@@ -507,13 +548,26 @@ class Island extends St.BoxLayout {
             chip.set_child(new St.BoxLayout({style_class: 'di-chip-box'}));
             chip.child.add_child(new St.Icon({style_class: 'di-chip-icon'}));
             chip.child.add_child(new St.Label({style_class: 'di-chip-label', y_align: Clutter.ActorAlign.CENTER}));
+            const ring = new St.DrawingArea({style_class: 'di-chip-ring', y_align: Clutter.ActorAlign.CENTER, visible: false});
+            ring.connect('repaint', () => drawRing(ring, chip._progress ?? 0, chip._color));
+            chip.child.insert_child_at_index(ring, 0);
             if (opts.onClick)
                 chip.connect('clicked', opts.onClick);
             this._indicatorBox.add_child(chip);
             this._indicators.set(key, chip);
         }
-        const [icon, label] = chip.child.get_children();
-        icon.gicon = toGicon(opts.icon);
+        const [ring, icon, label] = chip.child.get_children();
+        // A progress ring (0..1) takes the icon's place
+        const hasRing = opts.progress !== undefined;
+        ring.visible = hasRing;
+        icon.visible = !hasRing;
+        if (hasRing) {
+            chip._progress = opts.progress;
+            chip._color = opts.color;
+            ring.queue_repaint();
+        } else {
+            icon.gicon = toGicon(opts.icon);
+        }
         icon.style = opts.color ? `color: ${opts.color};` : null;
         label.text = opts.text ?? '';
         label.visible = !!opts.text;
@@ -545,7 +599,7 @@ class Island extends St.BoxLayout {
         // show because they replace the shell's OSD. Not trackFullscreen: it would force a hidden island visible.
         const fullscreen = !this._slot && Main.layoutManager.primaryMonitor?.inFullscreen;
         // The notch stays as a black pill around the clock, ready to open
-        this._setShown(this._toastActive || (!fullscreen && (this._hasMusic || hasIndicators || this._isNotch())));
+        this._setShown(this._toastActive || (!fullscreen && (this._hasMusic || hasIndicators || this._hasNook())));
         this._fitSlot();
     }
 
@@ -582,7 +636,7 @@ class Island extends St.BoxLayout {
         if (!hover && this._nook.busy)
             return;
         // In click mode hovering only closes the details (when the pointer leaves); the notch opens on hover like a real one
-        if (hover && this._settings.get_string('expand-on') === 'click' && !this._isNotch())
+        if (hover && this._settings.get_string('expand-on') === 'click' && !this._hasNook())
             return;
         this._hoverId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, hover ? 90 : 220, () => {
             this._hoverId = 0;
@@ -595,15 +649,15 @@ class Island extends St.BoxLayout {
         if (expanded === this._expanded)
             return;
         this._expanded = expanded;
-        if (expanded && this._isNotch())
+        if (expanded && this._hasNook())
             this._nook.open(this._hasMusic);
         else if (!expanded)
             this._nook.closed();
         this._refresh();
-        if (this._toastActive || (!this._hasMusic && !this._isNotch()))
+        if (this._toastActive || (!this._hasMusic && !this._hasNook()))
             return;
         // Newly revealed content fades in once the island has started growing
-        const nook = this._isNotch() ? [this._nook] : [this._source, this._artist, this._controls];
+        const nook = this._hasNook() ? [this._nook] : [this._source, this._artist, this._controls];
         for (const actor of expanded ? nook : [this._eq]) {
             actor.opacity = 0;
             actor.ease({opacity: 255, duration: 250, delay: 120, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
