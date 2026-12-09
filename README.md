@@ -1,4 +1,4 @@
-# Dynamic Island for GNOME
+# Dynamic Island for GNOME :0 
 
 <img src="icon.png" width="96" alt="">
 
